@@ -53,7 +53,7 @@ module Milia
 # Forces all reference to the universal tenant (nil)
 # ------------------------------------------------------------------------
       def acts_as_universal()
-        belongs_to  :tenant
+        belongs_to  :tenant, optional: true
 
         default_scope { where( "#{table_name}.tenant_id IS NULL" ) }
 

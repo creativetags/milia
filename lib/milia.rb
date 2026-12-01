@@ -1,4 +1,5 @@
 
+require File.dirname(__FILE__) + '/milia/version'
 require File.dirname(__FILE__) + '/milia/base'
 require File.dirname(__FILE__) + '/milia/control'
 require File.dirname(__FILE__) + '/milia/password_generator'

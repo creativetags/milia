@@ -23,7 +23,7 @@ module Milia
     p = {}
     p[:password] = params[:password]
     p[:password_confirmation] = params[:password_confirmation]
-    update_attributes(p)
+    update(p)
   end
 
 # ------------------------------------------------------------------------
@@ -49,13 +49,13 @@ module Milia
     # if password missing; gens a password
     # ensures email exists and that email is unique and not already in system
 # ------------------------------------------------------------------------  
-    def save_and_invite_member(  )
-      if (
-          self.email.blank?  ||
-          User.where([ "lower(email) = ?", self.email.downcase ]).first
-        )
-        self.errors.add(:email,"must be present and unique")
-        status = nil
+    def save_and_invite_member
+      status = nil
+
+      if self.email.blank?
+        self.errors.add(:email, :blank)
+      elsif User.where([ "lower(email) = ?", self.email.downcase ]).present?
+        self.errors.add(:email, :taken)
       else
         check_or_set_password()
         status = self.save && self.errors.empty?

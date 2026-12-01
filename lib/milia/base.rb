@@ -20,30 +20,26 @@ module Milia
         default_scope lambda { where( "#{table_name}.tenant_id = ?", Thread.current[:tenant_id] ) }
 
       # ..........................callback enforcers............................
+        after_initialize do |obj|
+          # Whenever we initialize a new object it needs to have the correct tenant_id of the current_user.
+          # Ensures that destroy can be called on tenanted records which haven't been persisted yet.
+          obj.tenant_id ||= Thread.current[:tenant_id] if obj.has_attribute?(:tenant_id) && obj.new_record?
+        end
+
+      # ..........................callback enforcers............................
         before_validation(:on => :create) do |obj|   # force tenant_id to be correct for current_user
           obj.tenant_id = Thread.current[:tenant_id]
-          true  #  ok to proceed
         end
 
       # ..........................callback enforcers............................
         before_save do |obj|   # force tenant_id to be correct for current_user
           # raise exception if updates attempted on wrong data
           raise ::Milia::Control::InvalidTenantAccess unless obj.tenant_id == Thread.current[:tenant_id]
-          true  #  ok to proceed
         end
-
-      # ..........................callback enforcers............................
-        # no longer needed because before_save invoked prior to before_update
-        #
-#         before_update do |obj|   # force tenant_id to be correct for current_user
-#           raise ::Milia::Control::InvalidTenantAccess unless obj.tenant_id == Thread.current[:tenant_id]
-#           true  #  ok to proceed
-#         end
 
       # ..........................callback enforcers............................
         before_destroy do |obj|   # force tenant_id to be correct for current_user
           raise ::Milia::Control::InvalidTenantAccess unless obj.tenant_id == Thread.current[:tenant_id]
-          true  #  ok to proceed
         end
 
       end
@@ -60,21 +56,11 @@ module Milia
       # ..........................callback enforcers............................
         before_save do |obj|   # force tenant_id to be universal
           raise ::Milia::Control::InvalidTenantAccess unless obj.tenant_id.nil?
-          true  #  ok to proceed
         end
-
-      # ..........................callback enforcers............................
-#         before_update do |obj|   # force tenant_id to be universal
-        # no longer needed because before_save invoked prior to before_update
-        #
-#           raise ::Milia::Control::InvalidTenantAccess unless obj.tenant_id.nil?
-#           true  #  ok to proceed
-#         end
 
       # ..........................callback enforcers............................
         before_destroy do |obj|   # force tenant_id to be universal
           raise ::Milia::Control::InvalidTenantAccess unless obj.tenant_id.nil?
-          true  #  ok to proceed
         end
 
       end
@@ -102,10 +88,10 @@ module Milia
         end  # before create callback do
         
           # before create, tie user with current tenant
-          # return true if ok to proceed; false if break callback chain
         after_create do |new_user|
           tenant = Tenant.find( Thread.current[:tenant_id] )
           unless tenant.users.include?(new_user)
+            new_user.skip_reconfirmation! if new_user.respond_to?(:skip_reconfirmation!) # For details why this is needed see milia issue #68
             tenant.users << new_user  # add user to this tenant if not already there
           end
 
@@ -113,7 +99,6 @@ module Milia
         
         before_destroy do |old_user|
           old_user.tenants.clear    # remove all tenants for this user
-          true
         end # before_destroy do
         
       end  # acts_as
